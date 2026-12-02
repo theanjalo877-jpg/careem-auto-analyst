@@ -1,6 +1,6 @@
 :root{color-scheme:dark;font-family:system-ui,sans-serif;color:#e6f6ed}
 *{box-sizing:border-box}
-body{margin:0}
+html,body{margin:0;background:transparent}
 #stage{position:relative;height:100dvh;overflow:hidden}
 #stage:not(.counters){outline:0;background:radial-gradient(ellipse at 48% 57%,#15251b,#0b0e0c 74%);border-radius:12px}
 #stage.emblem{background:transparent}

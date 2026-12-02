@@ -234,14 +234,22 @@ def render_workspace():
     .mapping-list{display:flex;gap:.4rem;flex-wrap:wrap;margin:.7rem 0}
     .mapping-chip{border:1px solid #10b98160;border-radius:2rem;padding:.25rem .7rem;color:#a9e9c7;font-size:.78rem}
     @keyframes decision-enter{from{opacity:.55;transform:translateY(12px)}to{opacity:1;transform:none}}
+    @media(max-width:640px){
+      .st-key-decision_masthead [data-testid="stHorizontalBlock"]{
+        display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:.6rem;align-items:start;
+      }
+      .st-key-decision_masthead [data-testid="stColumn"]{width:100%!important;min-width:0!important}
+      .decision-header h1{font-size:clamp(1.65rem,7vw,2.4rem)}
+    }
     @media(prefers-reduced-motion:reduce){.decision-header{animation:none}}
     </style>""",unsafe_allow_html=True)
-    header,logo=st.columns([5,1])
-    with header:
-        st.markdown("""<header class="decision-header"><small>ATW. Studio / Decision systems</small>
-        <h1>Growth Decision System</h1><p>Careem Food UAE Auto-Analyst · An independent portfolio workspace for channel economics, retention and growth experiments.</p></header>""",unsafe_allow_html=True)
-    with logo:
-        render_stage("emblem",{},120)
+    with st.container(key="decision_masthead"):
+        header,logo=st.columns([5,1])
+        with header:
+            st.markdown("""<header class="decision-header"><small>ATW. Studio / Decision systems</small>
+            <h1>Growth Decision System</h1><p>Careem Food UAE Auto-Analyst · An independent portfolio workspace for channel economics, retention and growth experiments.</p></header>""",unsafe_allow_html=True)
+        with logo:
+            render_stage("emblem",{},120)
     st.subheader("Choose your data")
     mode=st.radio("Data source",("Interactive UAE Demo Dataset","Upload Your Business Data"),horizontal=True)
     demo,csv,excel=demo_inputs()
