@@ -51,7 +51,7 @@ def upload_data():
         extension = file.name.rsplit(".",1)[1].lower()
         sheet = 0
         if extension in {"xlsx","xls"}:
-            with pd.ExcelFile(BytesIO(file.getvalue())) as workbook:
+            with pd.ExcelFile(BytesIO(file.getvalue()), engine="xlrd" if extension == "xls" else "openpyxl") as workbook:
                 if len(workbook.sheet_names) > 1:
                     sheet = st.selectbox("Worksheet", workbook.sheet_names)
         raw = read_upload(file.getvalue(), extension, sheet)

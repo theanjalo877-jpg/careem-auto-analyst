@@ -44,7 +44,7 @@ def read_upload(data, extension, sheet=0):
     if extension == "csv":
         return pd.read_csv(source, sep=None, engine="python", encoding="utf-8-sig")
     if extension in ("xlsx", "xls"):
-        return pd.read_excel(source, sheet_name=sheet)
+        return pd.read_excel(source, sheet_name=sheet, engine="xlrd" if extension == "xls" else "openpyxl")
     try:
         return pd.read_json(source)
     except ValueError:
