@@ -94,3 +94,7 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stHeader"],
  .stApp:has(.st-key-decision_nav) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]{gap:.5rem}
  .st-key-decision_masthead .slide-description{font-size:.86rem;line-height:1.45}
 }
+@media(max-width:1050px){
+ .st-key-decision_nav{bottom:calc(56px + env(safe-area-inset-bottom))}
+ [data-testid="stMainBlockContainer"]{padding-bottom:8.5rem}
+}
