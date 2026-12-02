@@ -1,3 +1,4 @@
+from presentation import inject_styles, render_table
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -10,6 +11,8 @@ st.set_page_config(
     page_icon="📊",
     layout="wide"
 )
+
+inject_styles()
 
 # 2. Main Executive Header Portfolio Context
 st.title("🚀 CAREEM FOOD — UAE GROWTH AUTO-ANALYST")
@@ -157,7 +160,7 @@ try:
     # 5. Raw Data Inspection Table Explorer Component
     st.subheader("📋 Granular Data Explorer Subsystem")
     with st.expander("🔍 View Raw Segment Records Table", expanded=False):
-        st.dataframe(filtered_df, use_container_width=True)
+        render_table(filtered_df)
 
     st.divider()
     
@@ -179,3 +182,8 @@ try:
                     prompt = "You are a Growth Analyst. Data summary: " + summary_stats + " Channel Performance: " + channel_summary + " Provide: 1. WHAT THE DATA SAYS, 2. THE PROBLEM, 3. RECOMMENDED ACTION, 4. GROWTH EXPERIMENT FRAMEWORK."
                     
                     response = model.generate_content(prompt)
+                    st.write(response.text)
+                except Exception:
+                    st.error("The external summary is unavailable. Check the model and API configuration.")
+except (OSError, ValueError, KeyError):
+    st.error("The original customer snapshot could not be loaded. Open the Growth Decision System to use the demo.")

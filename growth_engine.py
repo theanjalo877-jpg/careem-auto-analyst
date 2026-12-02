@@ -16,6 +16,7 @@ ALIASES = {
     "orders": "purchases transactions order_count total_orders",
     "revenue": "gmv sales gross_sales total_revenue revenue_aed",
     "repeat": "repeat_customers retained_customers returning_customers",
+    "net_income": "net_profit profit_after_all_costs",
     "gross_profit": "gross_margin_aed contribution_before_marketing",
     "gross_profit_12m": "cohort_gross_profit_12m realized_12m_contribution",
     "visits": "sessions clicks landing_page_visits",
@@ -32,7 +33,7 @@ ALIASES = {
 }
 ALIASES.update({age: f"month_{i} retention_month_{i} retained_m{i}" for i, age in enumerate(AGES)})
 NUMERIC = tuple(key for key in ALIASES if key not in ("period", "city", "channel", "variant"))
-COUNT = set(NUMERIC) - {"spend", "revenue", "gross_profit", "gross_profit_12m"}
+COUNT = set(NUMERIC) - {"spend", "revenue", "gross_profit", "gross_profit_12m", "net_income"}
 
 
 def key(value):
@@ -96,8 +97,8 @@ def normalize(raw, mapping):
         original = data[field].astype("string").str.strip().replace("", pd.NA)
         clean = original.str.replace(r"(?i)\bAED\b|[,\s]", "", regex=True)
         values = pd.to_numeric(clean, errors="coerce")
-        valid = values.notna() & values.map(lambda value: isfinite(value) if pd.notna(value) else False).astype(bool)
-        if field not in {"gross_profit", "gross_profit_12m"}:
+        valid = values.notna() & values.map(lambda value: isfinite(value) and abs(value) <= 1e15 if pd.notna(value) else False).astype(bool)
+        if field not in {"gross_profit", "gross_profit_12m", "net_income"}:
             valid &= values.ge(0)
         if field in COUNT:
             valid &= values.mod(1).eq(0)
@@ -115,7 +116,7 @@ def normalize(raw, mapping):
 def demo_data():
     rows = []
     for index, month in enumerate(pd.period_range("2024-01", periods=18, freq="M")):
-        for market, scale in (("Dubai", 1.0), ("Abu Dhabi", .67), ("Sharjah", .43)):
+        for market, scale in (("Dubai", 1.0), ("Abu Dhabi", .67), ("Sharjah", .43), ("Ajman", .25)):
             for channel, base, cac, repeat_rate in (
                 ("Paid Search", 540, 47, .46), ("Paid Social", 620, 66, .32),
                 ("Referral", 330, 29, .53), ("CRM", 240, 38, .40),
@@ -143,13 +144,17 @@ def demo_data():
                     row["gross_profit"] = round(row["revenue"] * (.30 + repeat_rate * .1), 2)
                     row.update({field: (round(acquired * (repeat_rate ** .60) ** age) if index + age < 18 else None)
                                 for age, field in enumerate(AGES)})
+                    row["net_income"] = round(row["gross_profit"] - row["spend"] - row["revenue"] * .04, 2)
                     row["gross_profit_12m"] = round(row["gross_profit"] * sum((repeat_rate ** .60) ** age for age in range(12)), 2) if index + 11 < 18 else None
                     rows.append(row)
     return pd.DataFrame(rows)
 
 
 def ratio(a, b):
-    return float(a / b) if pd.notna(a) and pd.notna(b) and b > 0 else None
+    if pd.isna(a) or pd.isna(b) or b <= 0:
+        return None
+    value = float(a) / float(b)
+    return value if isfinite(value) else None
 
 
 def paired(data, numerator, denominator):
@@ -197,8 +202,10 @@ def economics(data, margin_override=None, as_of=None):
     payback = None
     if retention_rate is not None and eligible and base_value is not None:
         revenue_ltv = base_value * sum(retention_rate ** month for month in range(12))
-        if margin is not None:
+        revenue_ltv = revenue_ltv if isfinite(revenue_ltv) else None
+        if margin is not None and revenue_ltv is not None:
             cltv = revenue_ltv * margin
+            cltv = cltv if isfinite(cltv) else None
             if cac is not None:
                 cumulative = 0.0
                 for month in range(12):
@@ -207,8 +214,8 @@ def economics(data, margin_override=None, as_of=None):
                         payback = month + 1
                         break
     return dict(spend=float(spend), revenue=float(revenue), customers=int(customers), orders=int(orders),
-                cac=cac,aov=aov,roas=ratio(revenue,spend),frequency=ratio(orders,customers),margin=margin,
-                roas_profit=ratio(revenue*margin,spend) if margin is not None else None,
+                cac=cac,aov=aov,net_margin=ratio(totals.get("net_income"), revenue),roas=ratio(revenue,spend),frequency=ratio(orders,customers),margin=margin,
+                roas_profit=ratio(gross if pd.notna(gross) else revenue*margin,spend) if margin is not None else None,
                 retention_rate=retention_rate, revenue_ltv=revenue_ltv, cltv=cltv, observed_cltv=observed,
                 ltv_cac=ratio(cltv,cac), payback=payback)
 

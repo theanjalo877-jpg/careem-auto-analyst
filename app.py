@@ -338,6 +338,10 @@ st.markdown(
 # DATA LOADING
 # ---------------------------------------------------------------------
 
+from presentation import inject_styles, render_table
+
+inject_styles()
+
 @st.cache_data
 def load_data():
     data = pd.read_csv(Path(__file__).with_name("data.csv"))
@@ -795,10 +799,8 @@ if tabs[1].open:
             }
         )
 
-        st.dataframe(
+        render_table(
             definitions,
-            use_container_width=True,
-            hide_index=True,
         )
 
 # ---------------------------------------------------------------------
@@ -1132,7 +1134,7 @@ if tabs[3].open:
 
         st.markdown("### Experiment design checklist")
 
-        st.dataframe(
+        render_table(
             pd.DataFrame(
                 {
                     "Stage": [
@@ -1153,8 +1155,6 @@ if tabs[3].open:
                     ],
                 }
             ),
-            use_container_width=True,
-            hide_index=True,
         )
 
 # ---------------------------------------------------------------------
@@ -1262,10 +1262,8 @@ if tabs[4].open:
             }
         )
 
-        st.dataframe(
+        render_table(
             competitive,
-            use_container_width=True,
-            hide_index=True,
         )
 
         st.markdown("### What the evidence suggests")
@@ -1443,7 +1441,7 @@ if tabs[5].open:
 
         st.markdown("### Data provenance")
 
-        st.dataframe(
+        render_table(
             pd.DataFrame(
                 {
                     "Layer": [
@@ -1466,8 +1464,6 @@ if tabs[5].open:
                     ],
                 }
             ),
-            use_container_width=True,
-            hide_index=True,
         )
 
 # ---------------------------------------------------------------------
