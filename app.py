@@ -28,8 +28,6 @@ st.set_page_config(
 if not legacy:
     from decision_workspace import render_workspace
 
-    with st.sidebar:
-        st.markdown("[Open the original customer snapshot](?view=legacy)")
     render_workspace()
     st.stop()
 

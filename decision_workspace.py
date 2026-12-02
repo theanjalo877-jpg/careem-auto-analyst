@@ -415,5 +415,6 @@ def render_workspace():
                       "Experiment": ["variant","assigned","converted"]}
             render_table(pd.DataFrame([{"Analysis":label,"Rows with inputs":int(data[keys].notna().all(axis=1).sum())
                          if set(keys).issubset(data) else 0,"Rows available":len(data)} for label,keys in fields.items()]))
+        st.markdown("[Open the original customer snapshot](?view=legacy)")
         with st.expander("Research roadmap"):
             st.markdown(Path(__file__).with_name("RESEARCH.md").read_text(encoding="utf-8").split("<!-- references -->")[0])
