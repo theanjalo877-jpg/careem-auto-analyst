@@ -16,14 +16,16 @@ if st.query_params.get("ping") == "1":
 # - No internal Careem data is claimed or represented.
 # ---------------------------------------------------------------------
 
+legacy = st.query_params.get("view") == "legacy"
+
 st.set_page_config(
     page_title="Careem Food UAE Growth Auto-Analyst | Anjalo Theophine Wilson",
     page_icon=None,
     layout="wide",
-    initial_sidebar_state="expanded" if st.query_params.get("view") == "legacy" else "collapsed",
+    initial_sidebar_state="expanded" if legacy else "collapsed",
 )
 
-if st.query_params.get("view") != "legacy":
+if not legacy:
     from decision_workspace import render_workspace
 
     with st.sidebar:
