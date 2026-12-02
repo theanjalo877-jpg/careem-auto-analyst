@@ -1,9 +1,10 @@
 from pathlib import Path
 
 import streamlit as st
-import pandas as pd
-import numpy as np
-import plotly.express as px
+
+if st.query_params.get("ping") == "1":
+    st.write("ok")
+    st.stop()
 
 # ---------------------------------------------------------------------
 # CAREEM FOOD UAE GROWTH AUTO-ANALYST
@@ -19,8 +20,23 @@ st.set_page_config(
     page_title="Careem Food UAE Growth Auto-Analyst | Anjalo Theophine Wilson",
     page_icon=None,
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="expanded" if st.query_params.get("view") == "legacy" else "collapsed",
 )
+
+if st.query_params.get("view") != "legacy":
+    from decision_workspace import render_workspace
+
+    with st.sidebar:
+        st.markdown("[Open the original customer snapshot](?view=legacy)")
+    render_workspace()
+    st.stop()
+
+import pandas as pd
+import numpy as np
+import plotly.express as px
+
+with st.sidebar:
+    st.markdown("[Open the Growth Decision System](?)")
 
 # ---------------------------------------------------------------------
 # PREMIUM VISUAL SYSTEM

@@ -1,2 +1,10 @@
 [python]
 version = "3.11"
+
+[theme]
+base = "dark"
+primaryColor = "#00d27a"
+backgroundColor = "#0b0e0c"
+secondaryBackgroundColor = "#151c18"
+textColor = "#e6f6ed"
+font = "sans serif"
