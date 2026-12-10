@@ -256,3 +256,113 @@ def best_shift(channels, share, discount):
     revenue_delta = amount * (target["roas"] * discount - donor["roas"])
     profit_delta = amount * (target["roas_profit"] * discount - donor["roas_profit"])
     return dict(donor=worst[0], target=best[0], amount=amount, revenue=revenue_delta, profit=profit_delta)
+
+
+CHANNEL_PROFILE = {  # channel: (base customers, CAC AED, repeat propensity) shared with demo_data
+    "Paid Search": (540, 47, .46), "Paid Social": (620, 66, .32),
+    "Referral": (330, 29, .53), "CRM": (240, 38, .40),
+}
+FEATURES = ("orders_30d", "late_share", "first_discount", "days_to_second", "aov", "support_contacts")
+
+
+def customer_panel(size=6000, seed=7):
+    """Synthetic customer-level records for the retention model. Not real Careem data."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    channels = list(CHANNEL_PROFILE)
+    weights = np.array([CHANNEL_PROFILE[name][0] for name in channels], dtype=float)
+    channel = rng.choice(len(channels), size, p=weights / weights.sum())
+    propensity = np.array([CHANNEL_PROFILE[name][2] for name in channels])[channel]
+    cohort = rng.integers(0, 18, size)
+    city = rng.choice(["Dubai", "Abu Dhabi", "Sharjah", "Ajman"], size, p=[.43, .29, .18, .10])
+    orders = rng.poisson(1 + propensity * 3.2)
+    late = np.clip(rng.beta(2, 14, size) + (city == "Sharjah") * .06, 0, 1)
+    discount = (rng.random(size) < .25 + (channels.index("Paid Social") == channel) * .3).astype(float)
+    second = np.where(orders > 1, rng.gamma(2.2, 6 - propensity * 6, size), 45.0)
+    aov = rng.normal(58, 13, size).clip(18)
+    support = rng.poisson(.35 + late * 2.4)
+    logit = (-.35 + .62 * orders - 6.2 * late - .55 * discount - .045 * second
+             + .012 * (aov - 58) - .42 * support + 1.6 * propensity)
+    retained = (rng.random(size) < 1 / (1 + np.exp(-logit))).astype(int)
+    return pd.DataFrame({
+        "customer_id": [f"C{index:05d}" for index in range(size)],
+        "cohort": [str(pd.Period("2024-01", "M") + int(month)) for month in cohort],
+        "city": city, "channel": np.array(channels)[channel], "orders_30d": orders,
+        "late_share": late.round(3), "first_discount": discount, "days_to_second": second.round(1),
+        "aov": aov.round(2), "support_contacts": support, "retained_90d": retained,
+    })
+
+
+COHORT_SQL = """
+SELECT cohort, channel, COUNT(*) AS customers, AVG(retained_90d) AS retention_90d,
+       AVG(orders_30d) AS orders_30d, AVG(late_share) AS late_share
+FROM customers GROUP BY cohort, channel ORDER BY cohort, channel
+"""
+
+
+def cohort_sql(panel):
+    """Run the cohort roll-up in SQL (SQLite in memory) to mirror the warehouse query."""
+    import sqlite3
+
+    with sqlite3.connect(":memory:") as connection:
+        panel.to_sql("customers", connection, index=False)
+        return pd.read_sql_query(COHORT_SQL, connection)
+
+
+def retention_model(panel, split_cohort="2025-01", steps=900, rate=.25):
+    """Logistic regression in NumPy, trained on early cohorts and scored on later ones."""
+    import numpy as np
+
+    train = panel.cohort < split_cohort
+    x = panel[list(FEATURES)].to_numpy(float)
+    mean, scale = x[train].mean(0), x[train].std(0) + 1e-9
+    x = np.c_[np.ones(len(x)), (x - mean) / scale]
+    y = panel.retained_90d.to_numpy(float)
+    weights = np.zeros(x.shape[1])
+    for _ in range(steps):
+        p = 1 / (1 + np.exp(-x[train] @ weights))
+        weights -= rate * (x[train].T @ (p - y[train]) / train.sum() + 1e-3 * np.r_[0, weights[1:]])
+    score = 1 / (1 + np.exp(-x[~train] @ weights))
+    truth, guess = y[~train].astype(int), (score >= .5).astype(int)
+    tp, tn = int(((guess == 1) & (truth == 1)).sum()), int(((guess == 0) & (truth == 0)).sum())
+    fp, fn = int(((guess == 1) & (truth == 0)).sum()), int(((guess == 0) & (truth == 1)).sum())
+    order = np.argsort(score)
+    ranks = np.empty(len(score)); ranks[order] = np.arange(1, len(score) + 1)
+    positives = truth.sum()
+    auc = (ranks[truth == 1].sum() - positives * (positives + 1) / 2) / max(positives * (len(truth) - positives), 1)
+    return {
+        "accuracy": (tp + tn) / len(truth), "baseline": max(truth.mean(), 1 - truth.mean()),
+        "precision": tp / max(tp + fp, 1), "recall": tp / max(tp + fn, 1), "auc": float(auc),
+        "matrix": [[tn, fp], [fn, tp]], "train": int(train.sum()), "test": int((~train).sum()),
+        "weights": {name: float(value) for name, value in zip(FEATURES, weights[1:])},
+        "scores": score.round(4).tolist(), "truth": truth.tolist(),
+    }
+
+
+RISK_BANDS = (("Low", 0, .25), ("Guarded", .25, .5), ("Elevated", .5, .75), ("Critical", .75, 1.0001))
+
+
+def risk_segments(model):
+    """Band scored customers by predicted churn probability (1 - retention score)."""
+    import numpy as np
+
+    churn = 1 - np.asarray(model["scores"], float)
+    lapsed = 1 - np.asarray(model["truth"], float)
+    bands = []
+    for name, low, high in RISK_BANDS:
+        mask = (churn >= low) & (churn < high)
+        count = int(mask.sum())
+        bands.append(dict(name=name, range=f"{low:.0%}–{min(high, 1):.0%}", customers=count,
+                          predicted_churn=float(churn[mask].mean()) if count else 0.0,
+                          observed_churn=float(lapsed[mask].mean()) if count else 0.0))
+    return bands
+
+
+def scored_customers(panel, model, split_cohort="2025-01"):
+    test = panel.loc[panel.cohort >= split_cohort].copy()
+    test["retention_score"] = model["scores"]
+    test["churn_risk"] = 1 - test.retention_score
+    labels = [name for name, *_ in RISK_BANDS]
+    test["risk_band"] = pd.cut(test.churn_risk, [band[1] for band in RISK_BANDS] + [1.0001], right=False, labels=labels)
+    return test

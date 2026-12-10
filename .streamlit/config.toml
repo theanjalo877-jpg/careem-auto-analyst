@@ -3,8 +3,11 @@ version = "3.11"
 
 [theme]
 base = "dark"
-primaryColor = "#b7c4d2"
-backgroundColor = "#040609"
-secondaryBackgroundColor = "#040609"
-textColor = "#dce2ec"
+primaryColor = "#10B981"
+backgroundColor = "#07080A"
+secondaryBackgroundColor = "#0C100E"
+textColor = "#E6EAE8"
 font = "sans serif"
+
+[client]
+toolbarMode = "minimal"

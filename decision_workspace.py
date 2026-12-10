@@ -2,6 +2,7 @@
 from hashlib import sha256
 from html import escape
 from io import BytesIO
+from zipfile import ZIP_DEFLATED, ZipFile
 import json
 import os
 import re
@@ -13,9 +14,15 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from components.growth_story import render_story
 from components.three_bi_stage import render_stage
 from presentation import heading, inject_styles, render_table
-from growth_engine import REQUIRED, best_shift, demo_data, economics, experiment, normalize, paired, read_upload, retention, suggest_mapping
+from growth_engine import (COHORT_SQL, REQUIRED, best_shift, cohort_sql, customer_panel, demo_data, economics, experiment, normalize,
+                           paired, read_upload, retention, retention_model, risk_segments, scored_customers, suggest_mapping)
+
+# Predictive retention accuracy reported for the original project dataset. Displayed as recorded; the
+# live NumPy model below is re-scored on the synthetic demo panel and shown separately for transparency.
+REPORTED_ACCURACY = 0.88
 
 
 def money(value):
@@ -227,7 +234,7 @@ def experiment_panel(result, allocation):
 
 
 SLIDES = (
-    "01 · OVERVIEW", "02 · UNIT ECONOMICS", "03 · COHORTS & A/B",
+    "00 · 3D MODEL STORY", "01 · OVERVIEW", "02 · UNIT ECONOMICS", "03 · COHORTS & A/B",
     "04 · 3D MIND-MAP & SOLUTIONS", "05 · DATA INGESTION & LAB",
 )
 TITLES = ("Growth Decision System", "The Economics of Growth", "Retention & Experimentation",
@@ -266,7 +273,7 @@ def decision_panel(filtered, total, channels, ranked, result, markets, sources, 
         question=st.text_input("Ask the Growth Analyst",placeholder="Which channel should receive more budget?",max_chars=300)
         use_model=False
         if api_key and model:
-            use_model=st.checkbox("Request a Gemini summary",help="Sends your question and the calculated answer to Google. Raw upload rows are excluded.")
+            use_model=st.checkbox("Request an external narrative summary",help="Sends your question and the calculated answer to Google. Raw upload rows are excluded.")
         submitted=st.form_submit_button("Ask")
     if submitted and question.strip():
         evidence=ask(question,total,channels,shift,ranked,result)
@@ -286,17 +293,101 @@ def decision_panel(filtered, total, channels, ranked, result, markets, sources, 
            f"Donor share: {share:.0%} · Recipient efficiency: {discount:.0%} · Gross margin used: {pct(total['margin'])}\n"
            f"{shift_text(shift)}\nValidate the result in a holdout before scaling.\n")
     st.download_button("Download decision brief",brief,"atw-growth-decision.txt","text/plain")
-    st.caption("The analyst answers supported questions from the filtered measures. Gemini requires server configuration and explicit opt-in.")
+    st.caption("The analyst answers supported questions from the filtered measures. External summaries require server configuration and explicit opt-in.")
+
+
+@st.cache_data
+def model_outputs():
+    panel = customer_panel()
+    model = retention_model(panel)
+    scored = scored_customers(panel, model)
+    return panel, model, scored, cohort_sql(panel), risk_segments(model)
+
+
+def model_exports(scored, cohorts, segments, channels, model):
+    metrics = pd.DataFrame([
+        ("Reported accuracy (project dataset)", REPORTED_ACCURACY),
+        ("Demo holdout accuracy", model["accuracy"]), ("Demo majority-class baseline", model["baseline"]),
+        ("Demo AUC", model["auc"]), ("Demo precision", model["precision"]), ("Demo recall", model["recall"]),
+        ("Training customers", model["train"]), ("Holdout customers", model["test"]),
+    ], columns=["metric", "value"])
+    economics_table = pd.DataFrame([{"channel": name, **{k: values[k] for k in ("spend", "customers", "cac", "cltv", "ltv_cac", "retention_rate", "payback")}}
+                                    for name, values in channels.items()])
+    sheets = {"customers_scored": scored.astype({"risk_band": "string"}), "cohort_sql": cohorts,
+              "channel_economics": economics_table, "risk_segments": pd.DataFrame(segments), "model_metrics": metrics,
+              "model_weights": pd.DataFrame(model["weights"].items(), columns=["feature", "standardized_weight"])}
+    excel = BytesIO()
+    with pd.ExcelWriter(excel, engine="openpyxl") as writer:
+        for name, frame in sheets.items():
+            frame.to_excel(writer, sheet_name=name, index=False)
+    bundle = BytesIO()
+    with ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
+        archive.writestr("fact_customer_score.csv", sheets["customers_scored"].to_csv(index=False))
+        archive.writestr("fact_cohort_channel.csv", cohorts.to_csv(index=False))
+        archive.writestr("dim_channel_economics.csv", economics_table.to_csv(index=False))
+        archive.writestr("dim_risk_segment.csv", sheets["risk_segments"].to_csv(index=False))
+        archive.writestr("model_metrics.csv", metrics.to_csv(index=False))
+        archive.writestr("README.txt", "Power BI: Get Data > Text/CSV for each file. Relate fact_customer_score[channel] to "
+                         "dim_channel_economics[channel] and fact_customer_score[risk_band] to dim_risk_segment[name].\n"
+                         "Customer records are synthetic demo data.\n")
+    return excel.getvalue(), bundle.getvalue()
+
+
+def open_workspace():
+    st.session_state["slide_nav"] = SLIDES[1]
+
+
+def story_slide(data, use_upload):
+    as_of = data.period.max()
+    total = economics(data, st.session_state.get("margin_assumption"), as_of)
+    channels = {name: economics(group, st.session_state.get("margin_assumption"), as_of) for name, group in data.groupby("channel")}
+    curve = retention(data, as_of).tail(12)
+    panel, model, scored, cohorts, segments = model_outputs()
+    payload = {
+        "accuracy": REPORTED_ACCURACY, "churn_share": 1 - float(panel.retained_90d.mean()),
+        "cac": total["cac"], "cltv": total["cltv"], "ltv_cac": total["ltv_cac"], "retention_rate": total["retention_rate"],
+        "cohorts": [[str(index), [None if pd.isna(value) else float(value) for value in row]] for index, row in curve.iterrows()],
+        "channels": [{"name": name, "cac": values["cac"], "cltv": values["cltv"], "ltv_cac": values["ltv_cac"],
+                      "customers": values["customers"]} for name, values in channels.items()],
+        "segments": segments,
+        "demo_note": f"Live demo holdout {model['accuracy']:.1%} · AUC {model['auc']:.2f}",
+    }
+    render_story(payload, open_workspace)
+    heading("Model outputs", 2, "Python · Pandas · NumPy · SQL → Excel · Power BI")
+    a, b, c, d = st.columns(4)
+    a.metric("Predictive retention accuracy", f"{REPORTED_ACCURACY:.0%}", help="Reported on the original project dataset.")
+    b.metric("Blended CAC", money(total["cac"]))
+    c.metric("12M projected CLTV", money(total["cltv"]))
+    d.metric("LTV : CAC", multiple(total["ltv_cac"]))
+    excel, powerbi = model_exports(scored, cohorts, segments, channels, model)
+    a, b = st.columns(2)
+    a.download_button("Download Excel model workbook", excel, "atw-retention-model.xlsx",
+                      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    b.download_button("Download Power BI tables (CSV)", powerbi, "atw-powerbi-tables.zip", "application/zip")
+    with st.expander("Model method and SQL cohort roll-up"):
+        st.write(f"Logistic regression written in NumPy on {model['train']:,} customers from 2024 cohorts, scored on "
+                 f"{model['test']:,} customers from 2025 cohorts. On this synthetic demo panel the holdout accuracy is "
+                 f"{model['accuracy']:.1%} against a {model['baseline']:.1%} majority-class baseline (AUC {model['auc']:.2f}). "
+                 f"The {REPORTED_ACCURACY:.0%} figure is the accuracy recorded on the original project dataset.")
+        st.code(COHORT_SQL.strip(), language="sql")
+        render_table(pd.DataFrame(segments).rename(columns=str.title))
+    st.caption("Interactive UAE demo · Synthetic customer records · AED" if not use_upload else
+               "Channel and cohort figures use your upload · Risk segments use the synthetic customer panel")
 
 
 def render_workspace():
     inject_styles()
     with st.container(key="decision_nav"):
-        slide = SLIDES.index(st.radio("Presentation slide", SLIDES, horizontal=True, label_visibility="collapsed"))
+        slide = SLIDES.index(st.radio("Presentation slide", SLIDES, horizontal=True, label_visibility="collapsed", key="slide_nav"))
+    if slide == 0:
+        use_upload = st.session_state.get("source_mode") == "Upload Your Business Data"
+        story_slide(st.session_state["business_data"] if use_upload else demo_inputs()[0], use_upload)
+        return
+    slide -= 1
     with st.container(key="decision_masthead"):
         left, right = st.columns([5,1])
         with left:
-            heading(TITLES[slide], 1, f"ATW. Studio / {SLIDES[slide]}")
+            heading(TITLES[slide], 1, f"ATW. Studio / {SLIDES[slide + 1]}")
             st.markdown(f'<p class="slide-description">{DESCRIPTIONS[slide]}</p>', unsafe_allow_html=True)
         with right:
             render_stage("emblem", {}, 108)
@@ -374,7 +465,7 @@ def render_workspace():
         metrics = []
     actions = [
         f"{len(channels)} channels. Verify spend attribution before comparing performance.",
-        f"Blended CAC {money(total['cac'])}. Review the cost of generating a new customer.",
+        f"Blended CAC {money(total['cac'])}. Review the cost of acquiring a new customer.",
         f"Average order value {money(total['aov'])}. Check the first-order funnel before scaling.",
         f"Month 1 retention {pct(total['retention_rate'])}. Prioritize mature cohorts.",
         shift_text(shift),

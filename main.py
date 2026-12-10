@@ -16,7 +16,7 @@ inject_styles()
 
 # 2. Main Executive Header Portfolio Context
 st.title("🚀 CAREEM FOOD — UAE GROWTH AUTO-ANALYST")
-st.caption("AI-Powered Growth & Business Intelligence Submission | Interactive Executive Prototype")
+st.caption("Growth & Business Intelligence Submission | Interactive Executive Prototype")
 
 # Clean, professional submission overview block with verified citations
 with st.expander("📌 STRATEGIC OVERVIEW, RESEARCH SOURCE CITATIONS & DOCUMENTATION", expanded=True):
@@ -26,9 +26,9 @@ with st.expander("📌 STRATEGIC OVERVIEW, RESEARCH SOURCE CITATIONS & DOCUMENTA
         st.info(
             "This Auto-Analyst prototype automates growth telemetry diagnostics for Careem Food UAE. "
             "By ingesting granular behavioral datasets, the application calculates core unit metrics "
-            "and streams structured performance matrices directly into the Google Gemini API. "
-            "Rather than requiring manual analyst evaluation, the LLM safely interprets segment behavior, "
-            "isolates operational drops across marketing channels, and designs automated growth optimization briefs. "
+            "and streams structured performance matrices into an external narrative service. "
+            "Rather than requiring manual analyst evaluation, the service interprets segment behavior, "
+            "isolates operational drops across marketing channels, and drafts growth optimization briefs. "
             "This converts raw customer records into interactive charts and precise, structured A/B execution frameworks "
             "within seconds, enabling rapid business strategy iteration."
         )
@@ -59,7 +59,7 @@ with st.expander("💼 ENGAGEMENT METRIC PROFILE & COMPETENCY BRIEF", expanded=F
             st.markdown("**Operations Manager — Fleet & Admin**")
             st.caption("*Buhaira Golden, UAE | Jun 2025 - Present*")
             st.write("- Orchestrated daily logistics scheduling, garage procurement, and supply chains.")
-            st.write("- Implemented structured budget monitoring and AI-assisted stakeholder communications to minimize overhead leakages.")
+            st.write("- Implemented structured budget monitoring and automated stakeholder communications to minimize overhead leakages.")
         with col_job2:
             st.markdown("**Customer Experience & Operations Supervisor**")
             st.caption("*Dougall Group, UK | Jun 2023 - Jun 2025*")
@@ -69,14 +69,14 @@ with st.expander("💼 ENGAGEMENT METRIC PROFILE & COMPETENCY BRIEF", expanded=F
     with tab_skills:
         col_sk1, col_sk2, col_sk3 = st.columns(3)
         col_sk1.markdown("**🧮 Data & Analytics**\n- Advanced MS Excel\n- KPI Tracking\n- Google Analytics\n- Cost Control Tracking")
-        col_sk2.markdown("**🤖 Automation & Systems**\n- AI Workflow Design\n- CRM Platforms\n- Prompt Engineering\n- Process Improvement")
+        col_sk2.markdown("**🤖 Automation & Systems**\n- Workflow Automation Design\n- CRM Platforms\n- Process Documentation\n- Process Improvement")
         col_sk3.markdown("**📈 Strategy & Coordination**\n- Stakeholder Alignment\n- Competitor Research\n- Cross-functional Operations\n- Project Delivery")
 
 st.divider()
 
 # 3. Sidebar Controls
 st.sidebar.header("🔑 Control Panel")
-api_key = st.sidebar.text_input("Enter Google Gemini API Key", type="password")
+api_key = st.sidebar.text_input("Narrative service key", type="password")
 
 st.sidebar.subheader("🎯 Active Segment Filters")
 selected_cities = st.sidebar.multiselect("Filter by UAE City", options=["Dubai", "Abu Dhabi", "Sharjah", "Ajman"], default=["Dubai", "Abu Dhabi", "Sharjah", "Ajman"])
@@ -164,14 +164,14 @@ try:
 
     st.divider()
     
-    # 6. Live AI Insight Engine Section
-    st.subheader("🤖 Automated AI Insight Engine")
+    # 6. Insight brief section
+    st.subheader("📝 Automated Insight Brief")
     
     if st.button("RUN AUTOMATED COHORT ANALYSIS"):
         if not api_key:
-            st.warning("⚠️ Please input your Google Gemini API Key in the left sidebar to generate live insights.")
+            st.warning("⚠️ Enter the narrative service key in the left sidebar to create the brief.")
         else:
-            with st.spinner("Gemini API parsing telemetry and business performance rows..."):
+            with st.spinner("Summarizing telemetry and business performance rows..."):
                 try:
                     summary_stats = filtered_df.describe().to_string()
                     channel_summary = filtered_df.groupby('acquisition_channel')[['revenue', 'orders']].sum().to_string()

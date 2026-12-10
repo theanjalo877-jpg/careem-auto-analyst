@@ -11,7 +11,7 @@ const mounted = globalThis[registry];
 const T = globalThis.THREE;
 const clamp = T.MathUtils.clamp;
 const ease = T.MathUtils.lerp;
-const palette = [0x9baabf,0x526275,0xbfcad8,0x616e82,0x78879c,0x424e60,0xaab9ca,0x74818f,0x596677];
+const palette = [0x10b981,0xc87d4b,0x00e784,0x8f5a37,0x0d8f66,0xe0a37a,0x34d399,0x6e4630,0x5fae92];
 const nodes = ["Acquisition", "CAC", "First order", "Retention", "CLTV verdict"];
 
 function element(parent, tag, className, text = "") {
@@ -47,8 +47,8 @@ function studioLight(renderer) {
 
 function monogram(scene) {
   const center = markOutlines.reduce((sum, glyph)=>sum+glyph[0],0)/2;
-  const face = new T.MeshPhysicalMaterial({color:0x262b33,metalness:1,roughness:.08,clearcoat:1,envMapIntensity:4});
-  const bevel = new T.MeshPhysicalMaterial({color:0xdce2ec,metalness:1,roughness:.08,clearcoat:1,envMapIntensity:4});
+  const face = new T.MeshPhysicalMaterial({color:0x28312c,metalness:1,roughness:.08,clearcoat:1,envMapIntensity:4});
+  const bevel = new T.MeshPhysicalMaterial({color:0xe2e6e4,metalness:1,roughness:.08,clearcoat:1,envMapIntensity:4});
   let x = -center;
   for (const [advance, commands] of markOutlines) {
     const path = new T.ShapePath();
@@ -139,7 +139,7 @@ function createAnalytics(T) {
   for(let i=0;i<9;i++){
     const label=textureLabel();
     label.scale.set(.88,.165,1);
-    const pair=[glass(0x526176,.84),glass(0xb5c3d7,.88)].map(material=>new T.Mesh(box,material));
+    const pair=[glass(0xc87d4b,.86),glass(0x10b981,.88)].map(material=>new T.Mesh(box,material));
     pair.forEach(mesh=>Object.assign(mesh.userData,{start:0,end:0,label:""}));
     groups.bars.add(label,...pair);
     bars.push({label,pair});
@@ -147,8 +147,8 @@ function createAnalytics(T) {
   const surfaceGeometry=new T.PlaneGeometry(5.5,3.3,6,11);
   surfaceGeometry.rotateX(-Math.PI/2);
   const positions=surfaceGeometry.attributes.position;
-  const surface=new T.Mesh(surfaceGeometry,glass(0x4c627d,.84));
-  const wire=new T.Mesh(surfaceGeometry,new T.MeshBasicMaterial({color:0xa6b7cc,wireframe:true,transparent:true,opacity:.24,depthWrite:false}));
+  const surface=new T.Mesh(surfaceGeometry,glass(0x0f7d5a,.84));
+  const wire=new T.Mesh(surfaceGeometry,new T.MeshBasicMaterial({color:0x00e784,wireframe:true,transparent:true,opacity:.24,depthWrite:false}));
   const indices=surfaceGeometry.index;
   const surfaceState={mesh:surface,positions,previous:new Float32Array(84),target:new Float32Array(84),values:[],wire,indices};
   groups.surface.add(surface,wire);
@@ -161,24 +161,24 @@ function createAnalytics(T) {
   const positionsFlow=nodes.map((_,i)=>new T.Vector3((i-2)*1.57,i%2?.44:-.12,i%2?.22:-.19));
   for(let i=0;i<nodes.length;i++){
     const position=positionsFlow[i];
-    const mesh=new T.Mesh(new T.IcosahedronGeometry(.285,2),glass(0x98a9bf,1));
+    const mesh=new T.Mesh(new T.IcosahedronGeometry(.285,2),glass(0xa4b3ac,1));
     mesh.position.copy(position);mesh.userData.index=i;mesh.userData.label=nodes[i];
     const label=textureLabel();label.userData.write(nodes[i]);label.position.copy(position).add(new T.Vector3(0,-.53,0));
     groups.flow.add(mesh,label);flow.push(mesh);
     if(i>0){
       const before=positionsFlow[i-1];
       const curve=new T.QuadraticBezierCurve3(before,before.clone().lerp(position,.5).add(new T.Vector3(0,.60,.46)),position);
-      const edge=new T.Mesh(new T.TubeGeometry(curve,30,.011,5,false),new T.MeshBasicMaterial({color:0x71839a,transparent:true,opacity:.5}));
-      const pulse=new T.Mesh(new T.SphereGeometry(.042,10,8),new T.MeshBasicMaterial({color:0xdceaff}));
+      const edge=new T.Mesh(new T.TubeGeometry(curve,30,.011,5,false),new T.MeshBasicMaterial({color:0x7b9085,transparent:true,opacity:.5}));
+      const pulse=new T.Mesh(new T.SphereGeometry(.042,10,8),new T.MeshBasicMaterial({color:0x00e784}));
       groups.flow.add(edge,pulse);edges.push({curve,edge,pulse,index:i});
     }
   }
   const schema=[];
   for(let i=0;i<3;i++){
     const card=new T.Group();
-    const block=new T.Mesh(new T.BoxGeometry(1.08,1.34,.10),glass([0x71829a,0xa9b7c9,0x637186][i],.73));
+    const block=new T.Mesh(new T.BoxGeometry(1.08,1.34,.10),glass([0x7b9085,0xb3bfb9,0x6a7f75][i],.73));
     block.rotation.z=(i-1)*-.1;
-    const marks=new T.LineSegments(new T.EdgesGeometry(block.geometry),new T.LineBasicMaterial({color:0xaebed4,transparent:true,opacity:.39}));
+    const marks=new T.LineSegments(new T.EdgesGeometry(block.geometry),new T.LineBasicMaterial({color:0xbbc7c1,transparent:true,opacity:.39}));
     marks.rotation.copy(block.rotation);
     const label=textureLabel();label.userData.write(["CSV","EXCEL","JSON"][i]);label.position.set(0,-.93,.10);
     card.add(block,marks,label);card.position.x=(i-1)*1.65;
@@ -250,8 +250,8 @@ function mount(host, mode, height) {
   const camera=new T.PerspectiveCamera(41,1,.1,80);
   const model = isMark ? null : createAnalytics(T);
   const root=new T.Group();
-  scene.add(root,new T.HemisphereLight(0xe8efff,0x20283b,1.15));
-  const rim=new T.DirectionalLight(0xe8f1ff,1.25);
+  scene.add(root,new T.HemisphereLight(0xf2f5f3,0x29322e,1.15));
+  const rim=new T.DirectionalLight(0xf2f5f3,1.25);
   rim.position.set(2,6,7);scene.add(rim);
   if(isMark){
     monogram(root);
@@ -263,12 +263,12 @@ function mount(host, mode, height) {
   }
   let zoom=1,wantedZoom=1,yaw=0,wantedYaw=0,pitch=0,wantedPitch=0,drag=null;
   let hits=[],activeNode=0,animation=0,last=0,blend=1,working=true;
-  let resolution=Math.min(devicePixelRatio||1,2.25), average=16.7, measured=0;
+  let resolution=Math.min(devicePixelRatio||1,2), average=16.7, measured=0;
   const ray=new T.Raycaster(),pointer=new T.Vector2(2,2);
 
   function resize(){
     const width=Math.max(frame.clientWidth,1),height=Math.max(frame.clientHeight,1);
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2.25,resolution));
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2,resolution));
     renderer.setSize(width,height,false);
     camera.aspect=width/height;
     const surface=view==="surface";
@@ -283,12 +283,12 @@ function mount(host, mode, height) {
     activeNode=index;
     action.textContent=nodes[index]+" · "+(payload.actions?.[index]||"No matching evidence.");
     model.flow.forEach((mesh,i)=>{
-      mesh.material.color.setHex(i===index?0xdce2ec:0x647489);
+      mesh.material.color.setHex(i===index?0xe2e6e4:0x6c8176);
       mesh.scale.setScalar(i===index?1.25:1);
     });
     model.edges.forEach(({edge,index:i})=>{
       edge.material.opacity=(i===index||i===index+1)?.92:.35;
-      edge.material.color.setHex(payload.healthy?.[i]?0x10b981:0xa39a89);
+      edge.material.color.setHex(payload.healthy?.[i]?0x10b981:0xc87d4b);
     });
   }
 
@@ -339,7 +339,7 @@ function mount(host, mode, height) {
     stage.dataset.view=view;
     tooltip.hidden=true;
     hits=[];
-    hint.textContent="Drag to orbit · use + or − to zoom";
+    hint.textContent="Scroll to zoom · drag to orbit · + or − to fine-tune";
     if(view==="overview"){
       legend.textContent="Observed "+data.measure+" by acquisition channel";
       const sum=data.rows.reduce((total,row)=>total+row[data.measure],0);
@@ -475,7 +475,7 @@ function mount(host, mode, height) {
     if(!isMark&&!reduced.matches){
       average=ease(average,Math.min(elapsed,60),.055);
       if(++measured>=45){
-        const cap=Math.min(devicePixelRatio||1,2.25);
+        const cap=Math.min(devicePixelRatio||1,2);
         const next=average>21?Math.max(Math.min(1,cap),resolution-.18)
                    :average<17.7?Math.min(cap,resolution+.06):resolution;
         if(next!==resolution){resolution=next;renderer.setPixelRatio(resolution);}
@@ -524,7 +524,7 @@ function mount(host, mode, height) {
         pulse.visible=!reduced.matches;
         if(pulse.visible){
           pulse.position.copy(curve.getPoint((time*.38+index*.19)%1));
-          pulse.material.color.setHex(payload.healthy?.[index]?0x10b981:0xd5ddec);
+          pulse.material.color.setHex(payload.healthy?.[index]?0x00e784:0xc87d4b);
         }
       }
     }else if(view==="schema"){
@@ -533,7 +533,15 @@ function mount(host, mode, height) {
         card.rotation.y=reduced.matches?0:Math.sin(time*.61+i*.63)*.22;
       });
     }
-    if(Math.abs(camera.zoom-zoom)>.0001){camera.zoom=zoom;camera.updateProjectionMatrix();}
+    // Scroll-to-zoom: the stage dollies in as it reaches the middle of the viewport and turns with the scroll.
+    let scrollZoom=1;
+    if(!isMark&&!reduced.matches){
+      const box=frame.getBoundingClientRect(),centre=(box.top+box.height/2-innerHeight/2)/Math.max(1,innerHeight);
+      scrollZoom=.8+.32*(1-clamp(Math.abs(centre)*1.5,0,1));
+      root.rotation.y+=centre*.35;
+    }
+    const lens=zoom*scrollZoom;
+    if(Math.abs(camera.zoom-lens)>.0001){camera.zoom=lens;camera.updateProjectionMatrix();}
     renderer.render(scene,camera);
     if(!reduced.matches||step<1)schedule();
   }
