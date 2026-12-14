@@ -359,6 +359,8 @@ def story_slide(data, use_upload):
     b.metric("Blended CAC", money(total["cac"]))
     c.metric("12M projected CLTV", money(total["cltv"]))
     d.metric("LTV : CAC", multiple(total["ltv_cac"]))
+    from analysis_store import snapshot_panel
+    snapshot_panel(payload, scored, use_upload)
     excel, powerbi = model_exports(scored, cohorts, segments, channels, model)
     a, b = st.columns(2)
     a.download_button("Download Excel model workbook", excel, "atw-retention-model.xlsx",

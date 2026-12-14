@@ -25,6 +25,13 @@ st.set_page_config(
     initial_sidebar_state="expanded" if legacy else "collapsed",
 )
 
+from analysis_store import init_db
+engine = init_db()
+label = "Local Fallback"
+if engine is not None and engine.dialect.name == "postgresql":
+    label = "Supabase PostgreSQL" if ".supabase." in (engine.url.host or "") else "PostgreSQL"
+st.badge("DB: " + label, color="gray")
+
 if not legacy:
     from decision_workspace import render_workspace
 
