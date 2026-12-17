@@ -25,6 +25,30 @@ st.set_page_config(
     initial_sidebar_state="expanded" if legacy else "collapsed",
 )
 
+
+# Preserve bookmarked workspaces and deep links. The branded page launches this app.
+st.html("""
+<style>
+a.aw-product, a.aw-product:visited {
+  display:flex; justify-content:center; align-items:center; gap:8px;
+  min-height:40px; padding:0 4px; background:#110e0c; color:#ffda97;
+  text-decoration:none; font:500 clamp(12px,3.6vw,15px)/1.3 system-ui,sans-serif;
+  border-bottom:1px solid #805f39;
+}
+a.aw-product:is(:hover,:focus-visible) {color:#fff3d9; background:#30231b}
+a.aw-product:focus-visible {outline:2px solid #ffda97; outline-offset:-3px}
+@media (prefers-reduced-motion:no-preference) {
+  .aw-product span {animation:aw-unfold .65s ease-out}
+  .aw-product b {transition:transform .25s ease}
+  .aw-product:is(:hover,:focus-visible) b {transform:translate(2px,-2px)}
+}
+@keyframes aw-unfold {from{opacity:0; transform:translateY(5px)}}
+</style>
+<a class="aw-product" href="https://careem.anjalowilson.com/" target="_blank" rel="noopener noreferrer">
+  <span>careem.anjalowilson.com</span><b aria-hidden="true">↗</b>
+</a>
+""")
+
 from analysis_store import init_db
 engine = init_db()
 label = "Local Fallback"
